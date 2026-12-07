@@ -14,15 +14,25 @@ import (
 
 type ResendClient struct {
 	apiKey, from string
+	endpoint     string
 	httpClient   *http.Client
 }
 
 func NewResendClient(apiKey, from string, timeout ...time.Duration) domain.EmailClient {
+	client, _ := NewResendClientWithEndpoint(apiKey, from, "", timeout...)
+	return client
+}
+
+func NewResendClientWithEndpoint(apiKey, from, endpoint string, timeout ...time.Duration) (domain.EmailClient, error) {
+	base, err := config.ResendBaseURL(endpoint)
+	if err != nil {
+		return nil, err
+	}
 	bound := time.Duration(config.DefaultProviderHTTPTimeoutSeconds) * time.Second
 	if len(timeout) > 0 && timeout[0] > 0 {
 		bound = timeout[0]
 	}
-	return &ResendClient{apiKey: apiKey, from: from, httpClient: &http.Client{Timeout: bound}}
+	return &ResendClient{apiKey: apiKey, from: from, endpoint: base + "emails", httpClient: &http.Client{Timeout: bound, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
 func (c *ResendClient) Send(ctx context.Context, message domain.EmailMessage) error {
@@ -34,7 +44,7 @@ func (c *ResendClient) Send(ctx context.Context, message domain.EmailMessage) er
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.resend.com/emails", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}

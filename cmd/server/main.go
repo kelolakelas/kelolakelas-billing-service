@@ -80,9 +80,13 @@ func main() {
 		os.Exit(1)
 	}
 	defer feePolicyClient.Close()
-	emailClient := email.NewResendClient(cfg.ResendAPIKey, cfg.ResendFromEmail, time.Duration(cfg.ResendHTTPTimeoutSeconds)*time.Second)
+	emailClient, err := email.NewResendClientWithEndpoint(cfg.ResendAPIKey, cfg.ResendFromEmail, cfg.ResendBaseURL, time.Duration(cfg.ResendHTTPTimeoutSeconds)*time.Second)
+	if err != nil {
+		slog.Error("Invalid email endpoint configuration")
+		os.Exit(1)
+	}
 	txUsecase := usecase.WithPlatformFeePolicy(usecase.NewTransactionUsecaseWithReconciliation(txRepo, walletRepo, ledgerRepo, subscriptionRepo, duitkuClient, academicClient, cfg, txManager, reconciliationRepo, emailClient), feePolicyClient)
-	worker := usecase.NewSubscriptionWorker(subscriptionRepo, txRepo, duitkuClient, email.NewResendClient(cfg.ResendAPIKey, cfg.ResendFromEmail, time.Duration(cfg.ResendHTTPTimeoutSeconds)*time.Second), cfg).WithPlatformFeePolicy(feePolicyClient).WithLifecycle(subscriptionRepo.(repository.SubscriptionLifecycleRepository))
+	worker := usecase.NewSubscriptionWorker(subscriptionRepo, txRepo, duitkuClient, emailClient, cfg).WithPlatformFeePolicy(feePolicyClient).WithLifecycle(subscriptionRepo.(repository.SubscriptionLifecycleRepository))
 	refundRepo := repository.NewRefundRepository(db)
 	refundHandler := handler.NewRefundHandler(refundRepo)
 	reconciliationWorker := usecase.NewPaymentReconciliationWorker(reconciliationRepo, academicClient, cfg).WithLifecycle(subscriptionRepo.(repository.SubscriptionLifecycleRepository)).WithRefunds(refundRepo)
