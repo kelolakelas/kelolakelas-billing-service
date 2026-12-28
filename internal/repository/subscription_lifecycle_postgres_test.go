@@ -163,7 +163,7 @@ func TestSubscriptionLifecyclePostgresConcurrentSuspendAndLatePayment(t *testing
 	if err := lifecycle.FinishLifecycle(ctx, inFlightSuspend, now, "", 10); err != nil {
 		t.Fatal(err)
 	}
-	claimed, err := lifecycle.ClaimLifecycle(ctx, now)
+	claimed, err := lifecycle.ClaimLifecycle(ctx, now.Add(123456789*time.Nanosecond))
 	if err != nil {
 		t.Fatal(err)
 	}

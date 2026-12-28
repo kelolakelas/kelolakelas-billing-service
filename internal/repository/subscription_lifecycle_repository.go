@@ -112,14 +112,14 @@ func (r *subscriptionRepository) ClaimLifecycle(ctx context.Context, now time.Ti
 		if err != nil {
 			return err
 		}
-		return db.Model(&job).Updates(map[string]interface{}{"status": "processing", "attempt_count": gorm.Expr("attempt_count + 1"), "last_attempt_at": now}).Error
+		// FinishLifecycle compares the persisted lease token at PostgreSQL precision.
+		return db.Model(&job).Clauses(clause.Returning{}).Updates(map[string]interface{}{
+			"status": "processing", "attempt_count": gorm.Expr("attempt_count + 1"), "last_attempt_at": now,
+		}).Error
 	})
 	if err != nil {
 		return nil, err
 	}
-	job.AttemptCount++
-	job.Status = "processing"
-	job.LastAttemptAt = &now
 	return &job, nil
 }
 
